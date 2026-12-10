@@ -60,14 +60,31 @@ export function buildVariableInstances(font, variableAxes, namedInstances) {
 	return out;
 }
 
-export default async function generateFontData({ fileInput, url, fontKit, fontId, client, commit = true }) {
+/**
+ * Reads a font's metadata, metrics, features and variable axes/instances, and optionally patches the font document.
+ * The font comes from, in order: `fontKit` (already parsed), `fontBuffer` (raw bytes), `url`, or the
+ * TTF/OTF asset in `fileInput`. Passing `fontBuffer` skips the asset lookup and download entirely.
+ * @param {object} args
+ * @param {object} [args.fileInput] - the font document's fileInput (used to find the TTF/OTF asset URL)
+ * @param {string} [args.url] - direct URL of the TTF/OTF file
+ * @param {object} [args.fontKit] - an already-parsed lib-font Font
+ * @param {ArrayBuffer} [args.fontBuffer] - raw TTF/OTF bytes, e.g. the local file being uploaded
+ * @param {string} [args.fontFilename] - filename for `fontBuffer` (used for format detection)
+ * @param {string} args.fontId - font document _id (a drafts. prefix is stripped)
+ * @param {object} args.client - Sanity client
+ * @param {boolean} [args.commit=true] - patch the document with the result
+ * @returns {Promise<object>} the metadata patch
+ */
+export default async function generateFontData({ fileInput, url, fontKit, fontBuffer: providedBuffer, fontFilename, fontId, client, commit = true }) {
 	if (fontId.startsWith('drafts.')) {
 		fontId = fontId.replace('drafts.', '');
 	}
 	console.log('Generate font data:', fontId, commit);
 
-	let srcUrl;
-	if (!url || url == null) {
+	let srcUrl = null;
+	if (providedBuffer) {
+		// Bytes supplied by the caller — no asset URL is needed.
+	} else if (!url || url == null) {
 		// Use the TTF asset if present, otherwise fall back to the OTF (OTF-only uploads have no .ttf).
 		const assetRef = fileInput.ttf?.asset?._ref || fileInput.otf?.asset?._ref;
 		const rows = await client.fetch(`*[_id == $id]{url}`, { id: assetRef });
@@ -80,9 +97,11 @@ export default async function generateFontData({ fileInput, url, fontKit, fontId
 	}
 
 	let font = fontKit;
-	// Hoisted so the CEDARS+ step below can reuse the raw bytes when we fetched them.
-	let fontBuffer = null;
-	if (!fontKit || fontKit == null) {
+	// Hoisted so the CEDARS+ step below can reuse the raw bytes (supplied, or fetched here).
+	let fontBuffer = providedBuffer || null;
+	if ((!fontKit || fontKit == null) && fontBuffer) {
+		font = await parseFont(fontBuffer, fontFilename || `${fontId}.ttf`);
+	} else if (!fontKit || fontKit == null) {
 		const res = await fetch(srcUrl);
 		fontBuffer = await res.arrayBuffer();
 		font = await parseFont(fontBuffer, `${fontId}.ttf`);

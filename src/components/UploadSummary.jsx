@@ -27,7 +27,9 @@ export default function UploadSummary({
 
 	const hasFailedFonts = result?.failedFonts?.length > 0;
 	const hasTypefacePatchError = result?.typefacePatchError && !patchRetryResult?.success;
-	const allSuccess = result?.success && !hasTypefacePatchError;
+	// Fonts saved without their details (metadata, variable axes/instances) — the upload "worked" but the site can't use them yet.
+	const hasMetadataMissing = result?.metadataMissing?.length > 0;
+	const allSuccess = result?.success && !hasTypefacePatchError && !hasMetadataMissing;
 
 	// Celebrate a clean upload by bursting the heading's own letters (confettitext.com). This summary
 	// mounts once the run has finished, so the outcome is already known and 'mount' fires immediately;
@@ -142,6 +144,32 @@ export default function UploadSummary({
 									</Text>
 								))}
 							</Stack>
+						)}
+
+						{/* Fonts whose details could not be read. The files uploaded and the document exists,
+						    but without metadata — and a variable font without axes or named instances
+						    cannot be shown on the site until the data is rebuilt. */}
+						{hasMetadataMissing && (
+							<Card tone="caution" padding={3} radius={2} border>
+								<Stack space={2}>
+									<Text size={1} weight="semibold">
+										{result.metadataMissing.length} font{result.metadataMissing.length === 1 ? '' : 's'} saved without {result.metadataMissing.length === 1 ? 'its' : 'their'} details
+									</Text>
+									<Text size={0} muted style={{ lineHeight: 1.6 }}>
+										The files uploaded, but the font details (metrics, features, and for variable fonts the
+										axes and named instances) could not be read. Open each font and rebuild its data from the
+										files panel.
+									</Text>
+									{result.metadataMissing.map(f => (
+										<Text key={f.documentId} size={0} style={{ wordBreak: 'break-all' }}>
+											{f.title}{f.variableFont ? ' (variable)' : ''}{' '}
+											<span style={{ opacity: 0.6, fontFamily: 'monospace' }}>{f.documentId}</span>
+											<br />
+											<span style={{ opacity: 0.7 }}>{f.error}</span>
+										</Text>
+									))}
+								</Stack>
+							</Card>
 						)}
 					</Stack>
 				</Card>

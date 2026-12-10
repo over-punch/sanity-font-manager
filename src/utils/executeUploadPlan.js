@@ -59,6 +59,9 @@ export async function executeUploadPlan({
 		// Fonts planned as creates that turned out to have a document already at that _id. They were
 		// patched rather than replaced — see the existence re-check in executeSingleFont.
 		convertedToUpdate: [],
+		// Fonts saved without their details (metadata, metrics, variable axes/instances) because reading
+		// the font failed. Each is { title, documentId, variableFont, error }.
+		metadataMissing: [],
 		failedFonts: [],
 		fontRefs: [],
 		variableRefs: [],
@@ -124,6 +127,15 @@ export async function executeUploadPlan({
 
 				if (fontResult.convertedToUpdate) {
 					result.convertedToUpdate.push({ title: entry.title, documentId: entry.documentId });
+				}
+
+				if (fontResult.metadataError) {
+					result.metadataMissing.push({
+						title: entry.title,
+						documentId: fontResult.ref?._ref || entry.documentId,
+						variableFont: !!entry.variableFont,
+						error: fontResult.metadataError,
+					});
 				}
 
 				// Track for typeface patch
@@ -400,15 +412,31 @@ export async function executeSingleFont({ entry, plan, client, progress, onProgr
 		}
 	}
 
-	// Generate font metadata
+	// Generate font metadata. A failure here does not stop the document being created (the files are
+	// uploaded and usable), but it IS reported back: a font without metadata — and above all a variable
+	// font without axes/instances — breaks the site, and a console warning alone went unnoticed.
+	let metadataError = null;
 	if (fileInput.ttf || fileInput.otf) {
 		fontProgress.status = EXECUTION_STATUS.GENERATING_METADATA;
 		try {
 			const ttfAssetRef = fileInput.ttf?.asset?._ref || fileInput.otf?.asset?._ref;
 			if (ttfAssetRef) {
+				// Parse the file already in memory rather than re-downloading the asset just uploaded.
+				const localFile = entry.files.find(f => determineFileType(f) === 'ttf')
+					|| entry.files.find(f => determineFileType(f) === 'otf');
+				let fontBuffer = null;
+				if (localFile && typeof localFile.arrayBuffer === 'function') {
+					try {
+						fontBuffer = await localFile.arrayBuffer();
+					} catch (readErr) {
+						console.warn('Could not read the local font file, falling back to the uploaded asset:', readErr.message);
+					}
+				}
 				const metadata = await generateFontData({
 					fileInput,
-					fontKit: null, // Will re-parse from URL
+					fontKit: null,
+					fontBuffer,
+					fontFilename: localFile?.name,
 					fontId: entry.documentId,
 					client,
 					commit: false, // Don't patch yet — we'll include in the document creation
@@ -429,8 +457,12 @@ export async function executeSingleFont({ entry, plan, client, progress, onProgr
 				}
 			}
 		} catch (err) {
-			console.warn('Metadata generation failed for', entry.title, ':', err.message);
+			metadataError = err?.message || String(err);
+			console.warn('Metadata generation failed for', entry.title, ':', metadataError);
 		}
+	} else {
+		metadataError = 'No TTF or OTF file was uploaded, so the font details could not be read.';
+		console.warn('Metadata skipped for', entry.title, ':', metadataError);
 	}
 
 	// Create or update font document
@@ -547,6 +579,9 @@ export async function executeSingleFont({ entry, plan, client, progress, onProgr
 			// True when the plan said "create" but a document was already sitting at that _id.
 			// Surfaced in the summary so a rename that collided with live data is visible.
 			convertedToUpdate,
+			// Why the font's details could not be read, when they could not. A web-only re-upload of an
+			// existing font keeps that document's metadata, so "no TTF/OTF" is reported for new documents only.
+			metadataError: metadataError && (isNew || fileInput.ttf || fileInput.otf) ? metadataError : null,
 		};
 	} catch (err) {
 		fontProgress.status = EXECUTION_STATUS.ERROR;
