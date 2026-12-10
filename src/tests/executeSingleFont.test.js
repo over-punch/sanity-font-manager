@@ -174,6 +174,60 @@ describe('executeSingleFont', () => {
 	});
 });
 
+describe('font details (metadata) step', () => {
+	const createDecision = () => ({ recommendation: RECOMMENDATION.CREATE, userChoice: null, lookupFailed: false, exact: null, candidates: [] });
+
+	it('reads the local file bytes instead of re-downloading the uploaded asset', async () => {
+		const bytes = new ArrayBuffer(8);
+		const entry = makeEntry(createDecision());
+		entry.files = [{ name: 'x.ttf', arrayBuffer: vi.fn(async () => bytes) }];
+		const { client } = makeClient();
+
+		const res = await executeSingleFont({ entry, plan: PLAN, client, progress: makeProgress(), onProgress: null });
+
+		expect(generateFontData).toHaveBeenCalledWith(expect.objectContaining({ fontBuffer: bytes, fontFilename: 'x.ttf' }));
+		expect(res.metadataError).toBeNull();
+	});
+
+	it('still creates the document but reports why the details could not be read', async () => {
+		generateFontData.mockRejectedValueOnce(new Error('Parsing timed out for x.ttf (30s).'));
+		const { client, created } = makeClient();
+
+		const res = await executeSingleFont({ entry: makeEntry(createDecision()), plan: PLAN, client, progress: makeProgress(), onProgress: null });
+
+		expect(created).toHaveLength(1);
+		expect(created[0]).not.toHaveProperty('variableAxes');
+		expect(res.metadataError).toMatch(/Parsing timed out/);
+	});
+
+	it('reports a new font uploaded without any TTF or OTF', async () => {
+		const entry = makeEntry(createDecision());
+		entry.files = [{ name: 'x.woff2' }];
+		const { client } = makeClient();
+
+		const res = await executeSingleFont({ entry, plan: PLAN, client, progress: makeProgress(), onProgress: null });
+
+		expect(generateFontData).not.toHaveBeenCalled();
+		expect(res.metadataError).toMatch(/No TTF or OTF/);
+	});
+
+	it('does not flag a web-only re-upload of an existing font, which keeps its metadata', async () => {
+		const decision = {
+			recommendation: RECOMMENDATION.USE_EXACT,
+			userChoice: null,
+			exact: { _id: 'font-x', fileInput: {}, metaData: { unitsPerEm: 1000 }, metrics: {} },
+			candidates: [],
+		};
+		const entry = makeEntry(decision);
+		entry.files = [{ name: 'x.woff2' }];
+		const { client } = makeClient();
+
+		const res = await executeSingleFont({ entry, plan: PLAN, client, progress: makeProgress(), onProgress: null });
+
+		expect(res.metadataError).toBeNull();
+	});
+});
+
 describe('WOFF2-derived files on a re-upload', () => {
 	/** An existing document holding a WOFF2 plus the web/subset files built from it */
 	const existingWithDerived = () => ({
