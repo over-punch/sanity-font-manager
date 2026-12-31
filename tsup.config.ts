@@ -2,7 +2,7 @@ import { defineConfig } from 'tsup'
 
 export default defineConfig({
 	entry: ['src/index.js'],
-	format: ['esm', 'cjs'],
+	format: ['esm'],
 	dts: false,
 	splitting: false,
 	clean: true,
