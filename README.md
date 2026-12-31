@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@overpunch/sanity-font-manager.svg)](https://www.npmjs.com/package/@overpunch/sanity-font-manager)
 [![license](https://img.shields.io/npm/l/@overpunch/sanity-font-manager.svg)](#license)
-[![Sanity v3 · v4 · v5 · v6](https://img.shields.io/badge/Sanity-v3%20%C2%B7%20v4%20%C2%B7%20v5%20%C2%B7%20v6-f03e2f.svg)](https://www.sanity.io/)
+[![Sanity v6 · v7](https://img.shields.io/badge/Sanity-v6%20%C2%B7%20v7-f03e2f.svg)](https://www.sanity.io/)
 [![tests](https://img.shields.io/badge/tests-440%20passing-brightgreen.svg)](#testing)
 
 Full font management suite for Sanity Studio. Handles batch upload, multi-format conversion, metadata extraction, CSS `@font-face` generation, collection and pair generation, and script variant management.
@@ -19,10 +19,10 @@ Drag a folder of font files onto a typeface document and the plugin parses each 
 
 There is **no `plugins: []` entry to add to `sanity.config.js`** — this package ships input components and schema fields, and is wired up entirely from your schema definitions.
 
-Compatible with Sanity Studio **v3 through v6** (`sanity` peer: `>=3 <7`).
+Compatible with Sanity Studio **v6.27 and later, including v7** (`sanity` peer: `^6.27.0 || ^7.0.0`).
 
 <details>
-<summary>How one build spans four majors</summary>
+<summary>How it resolves <code>@sanity/ui</code> and <code>@sanity/icons</code></summary>
 
 `@sanity/ui` v4 relocated `Tooltip`, `Menu`, `MenuButton`, `MenuItem`, `Code`, `Popover`,
 `Autocomplete` and `useToast` to subpath entry points, and `@sanity/icons` v5 removed every
@@ -38,16 +38,16 @@ major is actually present. It also translates the props v4 renamed (`Stack`/`Inl
 → `gap`, `Grid` `columns` → `gridTemplateColumns`, `Badge` `mode` removed), which are ignored
 silently rather than warned about.
 
-**Note the `@sanity/ui` peer is `>=2 <5`, which is correct for Sanity v6** — Studio v6 ships
-`@sanity/ui` v4, not v5.
+`@sanity/ui` (4.x) and `@sanity/icons` (5.x) are regular dependencies on the same majors
+Studio v6 and v7 depend on, so they deduplicate with the Studio's own copies. From
+`@sanity/ui` 4.4.16 the relocated names are stand-ins that throw when rendered;
+`@overpunch/sanity-ui-compat` 0.1.5 and later recognise them and use the built-in equivalents.
 
-**Verification status, stated plainly:** v6 support is established by the peer ranges, a
+**Verification status, stated plainly:** v6 and v7 support is established by the peer ranges, a
 green build, and the [test suite](#testing) (440 passing) going green with the compat in place.
 It has **not** yet been exercised in a running Sanity 6 Studio beyond three in-house studios.
-On v3 and v4 the compat is a measured pass-through —
-16 of 18 primitives resolve to the identical `@sanity/ui` object and `Stack`/`Grid` render
-byte-identical markup — so the risk is concentrated in v6-specific fallback paths (tooltip
-placement, menu focus handling), not in the majors already in production.
+The risk is concentrated in the `@sanity/ui` v4 fallback paths (tooltip placement, menu focus
+handling).
 
 </details>
 
@@ -118,16 +118,17 @@ npm install @overpunch/sanity-font-manager
 ### Peer dependencies
 
 ```bash
-npm install sanity @sanity/ui @sanity/icons react @overpunch/sanity-advanced-reference-array
+npm install sanity react react-dom @overpunch/sanity-advanced-reference-array
 ```
 
 | Peer | Required version | Notes |
 |---|---|---|
-| `sanity` | `>=3 <7` | Studio v3, v4, v5 and v6 |
-| `@sanity/ui` | `>=2 <5` | **`<5` is correct for Sanity v6** — Studio v6 ships `@sanity/ui` v4 |
-| `@sanity/icons` | `>=2 <6` | v5 dropped the named `*Icon` exports; resolved at runtime instead |
-| `react` | `>=18` | Sanity v5+ requires React 19.2.2 or newer |
+| `sanity` | `^6.27.0 \|\| ^7.0.0` | Studio v6.27 or later, including v7 |
+| `react` | `^19.2.2` | |
+| `react-dom` | `^19.2.2` | |
 | `@overpunch/sanity-advanced-reference-array` | `>=1` | **Required for the [Quickstart](#quickstart) path.** `createStylesField` and the typeface reference-array fields import it at module load, so importing them without it installed will throw. You only need it if you wire fields the manual way and skip both. |
+
+`@sanity/ui` (4.x) and `@sanity/icons` (5.x) are regular dependencies, so you don't install them yourself. The package is ESM only and needs Node.js 22.12 or later, like Studio v6 and v7.
 
 If you hit peer dependency conflicts, add `legacy-peer-deps=true` to your `.npmrc`.
 

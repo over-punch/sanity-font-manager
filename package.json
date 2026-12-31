@@ -1,7 +1,7 @@
 {
   "name": "@overpunch/sanity-font-manager",
   "version": "3.3.1",
-  "description": "Sanity Studio plugin — full font management suite with batch upload, format conversion, metadata extraction, CSS generation, collection/pair generation, and script variant support. Supports Sanity Studio v3 through v6.",
+  "description": "Sanity Studio plugin — full font management suite with batch upload, format conversion, metadata extraction, CSS generation, collection/pair generation, and script variant support. Supports Sanity Studio v6.27 and later, including v7.",
   "license": "MIT",
   "author": "Liiift Studio",
   "keywords": [
@@ -19,14 +19,12 @@
     "collections",
     "variable-font"
   ],
+  "type": "module",
   "main": "./dist/index.js",
-  "module": "./dist/index.mjs",
   "exports": {
     ".": {
       "source": "./src/index.js",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.js",
-      "default": "./dist/index.mjs"
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -52,7 +50,9 @@
   "dependencies": {
     "@overpunch/cedars-engine": "^8.0.0",
     "@overpunch/confettitext": "^3.0.0",
-    "@overpunch/sanity-ui-compat": "^0.1.2",
+    "@overpunch/sanity-ui-compat": "^0.1.5",
+    "@sanity/icons": "^5.4.1",
+    "@sanity/ui": "^4.4.16",
     "base-64": "^1.0.0",
     "lib-font": "^3.0.1",
     "nanoid": "^5.0.0",
@@ -61,10 +61,9 @@
   },
   "peerDependencies": {
     "@overpunch/sanity-advanced-reference-array": ">=1",
-    "@sanity/icons": ">=2 <6",
-    "@sanity/ui": ">=2 <5",
-    "react": ">=18",
-    "sanity": ">=3 <7"
+    "react": "^19.2.2",
+    "react-dom": "^19.2.2",
+    "sanity": "^6.27.0 || ^7.0.0"
   },
   "peerDependenciesMeta": {
     "@overpunch/sanity-advanced-reference-array": {
@@ -72,11 +71,11 @@
     }
   },
   "devDependencies": {
-    "@sanity/icons": "^5",
-    "@sanity/ui": "^4",
     "@types/react": "^19",
-    "react": "^19",
-    "sanity": "^5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanity": "^7.1.0",
+    "styled-components": "^6.7.0",
     "tsup": "^8",
     "typescript": "^5",
     "vitest": "^4.1.5"
@@ -84,5 +83,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/over-punch/sanity-font-manager.git"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
